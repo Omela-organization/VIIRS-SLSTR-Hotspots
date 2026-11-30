@@ -1,7 +1,13 @@
 """Скачивание мини-набора тестовых пролётов VIIRS (HS-03)."""
+
+import socket
+import time
 from pathlib import Path
 
 import earthaccess
+
+# Защита от вечно висящих запросов CMR
+socket.setdefaulttimeout(60)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 TEST_SET_DIR = PROJECT_ROOT / "data" / "test_sets" / "mini"
@@ -21,11 +27,33 @@ SCENARIOS = [
 ]
 
 
+RETRIES = 5
+RETRY_BASE_SECONDS = 3
+
+
 def login():
-    print("Авторизация в NASA Earthdata...")
-    auth = earthaccess.login(strategy="interactive")
+    print("Авторизация в NASA Earthdata (переменные окружения или _netrc)...")
+    auth = earthaccess.login()
     print("Авторизация успешна")
     return auth
+
+
+def retry(action, description):
+    """Повторяет сетевую операцию с экспоненциальной задержкой."""
+    last_error = None
+    for attempt in range(1, RETRIES + 1):
+        try:
+            return action()
+        except Exception as exc:
+            last_error = exc
+            if attempt < RETRIES:
+                delay = min(RETRY_BASE_SECONDS * 2 ** (attempt - 1), 60)
+                print(
+                    f"  [RETRY] {description}: попытка {attempt} не удалась, "
+                    f"повтор через {delay} с"
+                )
+                time.sleep(delay)
+    raise last_error
 
 
 def search_and_download(scenario):
@@ -43,14 +71,17 @@ def search_and_download(scenario):
     print(f"Нужно гранул: {scenario['count']}")
 
     try:
-        results = earthaccess.search_data(
-            short_name=scenario["product"],
-            temporal=scenario["dates"],
-            bounding_box=PRIMORSKY_BBOX,
-            count=scenario["count"],
+        results = retry(
+            lambda: earthaccess.search_data(
+                short_name=scenario["product"],
+                temporal=scenario["dates"],
+                bounding_box=PRIMORSKY_BBOX,
+                count=scenario["count"],
+            ),
+            "поиск гранул",
         )
     except Exception as e:
-        print(f"  ✗ Ошибка поиска: {e}")
+        print(f"  [ERROR] Ошибка поиска: {e}")
         return
 
     if not results:
@@ -59,10 +90,13 @@ def search_and_download(scenario):
 
     print(f"  Найдено гранул: {len(results)}. Скачиваю...")
     try:
-        files = earthaccess.download(results, str(output_dir))
-        print(f"  ✓ Скачано файлов: {len(files)}")
+        files = retry(
+            lambda: earthaccess.download(results, str(output_dir)),
+            "скачивание гранул",
+        )
+        print(f"  [OK] Скачано файлов: {len(files)}")
     except Exception as e:
-        print(f"  ✗ Ошибка скачивания: {e}")
+        print(f"  [ERROR] Ошибка скачивания: {e}")
 
 
 def main():

@@ -33,6 +33,9 @@ dependencies = [
     "pydantic>=2.6",
     "matplotlib>=3.8",
     "netCDF4>=1.6",
+    "h5py>=3.9",
+    "contextily>=1.5",
+    "rasterio>=1.3",
     "numcodecs>=0.12",
     "structlog>=24.1",
     "pyyaml>=6.0",
@@ -53,6 +56,7 @@ include = ["viirs_slstr_hotspots*"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+extend-exclude = ["external/omelagrid_kriging", ".ruff_cache", "viirs_slstr_hotspots.egg-info"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM"]
@@ -60,11 +64,6 @@ select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-v --tb=short"
-
-dependencies = [
-    "rasterio>=1.3",
-    "geopandas>=0.14",
-]
 
 [tool.mypy]
 python_version = "3.11"

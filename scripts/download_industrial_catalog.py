@@ -5,7 +5,9 @@ import geopandas as gpd
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = PROJECT_ROOT / "data" / "external" / "catalogs" / "raw_ma2024"
-OUTPUT_PATH = PROJECT_ROOT / "data" / "external" / "catalogs" / "industrial_heat_sources_ma2024.parquet"
+OUTPUT_PATH = (
+    PROJECT_ROOT / "data" / "external" / "catalogs" / "industrial_heat_sources_ma2024.parquet"
+)
 
 SHP_PATH = RAW_DIR / "industrial_heat_sources.shp"
 

@@ -1,0 +1,38 @@
+viirs:
+  platforms:
+    SNPP:
+      products:
+        IMG:
+          radiometry: VNP02IMG
+          geolocation: VNP03IMG
+        MOD:
+          radiometry: VNP02MOD
+          geolocation: VNP03MOD
+    NOAA20:
+      products:
+        IMG:
+          radiometry: VJ102IMG
+          geolocation: VJ103IMG
+        MOD:
+          radiometry: VJ102MOD
+          geolocation: VJ103MOD
+    NOAA21:
+      products:
+        IMG:
+          radiometry: VJ202IMG
+          geolocation: VJ203IMG
+        MOD:
+          radiometry: VJ202MOD
+          geolocation: VJ203MOD
+  channels:
+    IMG: [I1, I2, I3]
+    MOD: [M3, M4, M5]
+  preview:
+    normalization: percentile
+    percentile: [2.0, 98.0]
+    invalid_fill: 0
+  download:
+    retries: 3
+    timeout_seconds: 30
+  spatial_crop:
+    row_margin: 32

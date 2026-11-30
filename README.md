@@ -30,9 +30,13 @@
 | `scripts/download_industrial_catalog.py` | Скачивает и конвертирует каталог Ma et al. 2024 в GeoParquet |
 | `scripts/generate_reference_grid.py` | Генерирует эталонную сетку 240 м в EPSG:4326 |
 | `scripts/download_test_sets.py` | Скачивает мини-набор пролётов VIIRS (требует VPN и авторизацию NASA Earthdata) |
+| `scripts/summarize_fire_granules.py` | Сводит горячие точки скачанных гранул VNP14IMG в `runs/mini_fire_summary.json` |
+| `scripts/visualize_fire_granules.py` | Строит PNG-карты на спутниковой подложке Esri World Imagery, JSON и HTML-отчёт в `runs/` |
 | `scripts/inspect_reference_grid.py` | Визуализирует покрытие эталонной сетки |
 
 Все скрипты идемпотентны: проверяют наличие результата и пропускают работу, если файл уже есть.
+
+Авторизация NASA Earthdata неинтерактивная: `earthaccess.login()` сначала использует переменные окружения `EARTHDATA_USERNAME`/`EARTHDATA_PASSWORD`, затем `~/_netrc` (Windows) или `~/.netrc` (Linux/macOS). Учётные данные хранятся вне репозитория и в git не попадают.
 
 ## Документация
 

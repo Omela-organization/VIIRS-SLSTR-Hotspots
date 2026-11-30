@@ -47,7 +47,7 @@
 | Координаты | `y` (широта, север-юг), `x` (долгота, запад-восток) |
 | Атрибуты | `crs`, `cell_size_m=240`, `hls_pixel_m=30`, `grid_pixels=8`, `step_lat_deg`, `step_lon_deg`, `mid_lat_ref` |
 
-Генерируется в`scripts/generate_referense_grid.py`. 
+Генерируется в`scripts/generate_reference_grid.py`. 
 
 ---
 
@@ -72,7 +72,7 @@
 | smoke | VNP14IMG | 3 | 5.3 МБ | август 2024 |
 | swath_edge | VNP09GA | 2 | 209.7 МБ | июнь 2024 |
 
-Скачивается `scripts/download_test_sets.py` (идемпотентен, пропускает уже скачанные). Авторизация через `earthaccess.login(strategy="interactive")`.
+Скачивается `scripts/download_test_sets.py` (идемпотентен, пропускает уже скачанные). Авторизация неинтерактивная: `earthaccess.login()` сначала пробует переменные окружения `EARTHDATA_USERNAME`/`EARTHDATA_PASSWORD`, затем `~/_netrc` (на Windows) или `~/.netrc` (на Linux/macOS). Учётные данные в репозиторий не попадают.
 
 ---
 
@@ -90,6 +90,8 @@
 |---|---|---|---|
 | `scripts/download_forest_mask.py` | Скачивает Hansen GFC 30 м и обрезает по Приморью | `data/external/masks/forest_mask_30m.tif` | пропускает при наличии |
 | `scripts/download_industrial_catalog.py` | Скачивает и конвертирует каталог Ma et al. 2024 в GeoParquet | `data/external/catalogs/industrial_heat_sources_ma2024.parquet` (25 544 записей) | пропускает при наличии |
-| `scripts/generate_referense_grid.py` | Генерирует эталонную сетку 240 м в EPSG:4326 | `data/external/grids/ReferenceSpatialGrid.nc` (3710 x 3221, 11.95 млн ячеек) | перезаписывает файл |
+| `scripts/generate_reference_grid.py` | Генерирует эталонную сетку 240 м в EPSG:4326 | `data/external/grids/ReferenceSpatialGrid.nc` (3710 x 3221, 11.95 млн ячеек) | перезаписывает файл |
 | `scripts/download_test_sets.py` | Скачивает мини-набор пролётов VIIRS (16 файлов, 6 сценариев) | `data/test_sets/mini/{fire,clear,snow,cloud,smoke,swath_edge}/` | пропускает уже скачанные |
+| `scripts/summarize_fire_granules.py` | Считает горячие точки в гранулах VNP14IMG | `runs/mini_fire_summary.json` | перезаписывает файл |
+| `scripts/visualize_fire_granules.py` | Строит PNG-карты, JSON detections и HTML-отчёт | `runs/mini_fire_preview/*.png`, `runs/mini_fire_report.json`, `runs/mini_fire_report.html` | перезаписывает файлы |
 | `scripts/inspect_reference_grid.py` | Визуализирует покрытие эталонной сетки | `docs/figures/reference_grid_coverage.png` | перезаписывает файл |

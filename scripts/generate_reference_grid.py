@@ -1,7 +1,8 @@
 """Генерация эталонной сетки 240 м для Приморского края (HS-03)."""
+from pathlib import Path
+
 import numpy as np
 import xarray as xr
-from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 GRID_DIR = PROJECT_ROOT / "data" / "external" / "grids"

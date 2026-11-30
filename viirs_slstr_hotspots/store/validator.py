@@ -42,7 +42,7 @@ def _error_code(error_type: str) -> ValidationCode:
     return "INVALID_FIELD_VALUE"
 
 
-def _to_validation_issue(error: dict[str, Any]) -> ValidationIssue:
+def _to_validation_issue(error: Any) -> ValidationIssue:
     code = _error_code(error["type"])
     location = error["loc"]
     field = ".".join(str(part) for part in location) if location else None
