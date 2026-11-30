@@ -21,13 +21,6 @@ SCENARIOS = [
 ]
 
 
-def login():
-    print("Авторизация в NASA Earthdata...")
-    auth = earthaccess.login(strategy="interactive")
-    print("Авторизация успешна")
-    return auth
-
-
 def search_and_download(scenario):
     output_dir = TEST_SET_DIR / scenario["name"]
     output_dir.mkdir(exist_ok=True)
@@ -50,23 +43,23 @@ def search_and_download(scenario):
             count=scenario["count"],
         )
     except Exception as e:
-        print(f"  ✗ Ошибка поиска: {e}")
+        print(f"Ошибка поиска: {e}")
         return
 
     if not results:
-        print("  Гранулы не найдены")
+        print("Гранулы не найдены")
         return
 
-    print(f"  Найдено гранул: {len(results)}. Скачиваю...")
+    print(f"  Найдено гранул: {len(results)}. Идёт скачивание")
     try:
         files = earthaccess.download(results, str(output_dir))
-        print(f"  ✓ Скачано файлов: {len(files)}")
+        print(f"Скачано файлов: {len(files)}")
     except Exception as e:
-        print(f"  ✗ Ошибка скачивания: {e}")
+        print(f"Ошибка скачивания: {e}")
 
 
 def main():
-    login()
+    earthaccess.login(strategy="interactive")
     for scenario in SCENARIOS:
         search_and_download(scenario)
 

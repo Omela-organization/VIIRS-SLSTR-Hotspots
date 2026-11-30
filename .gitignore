@@ -28,8 +28,9 @@ data/
 !external/omelagrid_kriging/
 
 !data/**/.gitkeep
+!data/external/catalogs/*.parquet
 
-
+*.egg-info/
 
 cache/
 logs/
