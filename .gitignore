@@ -15,7 +15,6 @@ env/
 .env.local
 *.env
 
-runs/*
 runs/demo/*
 
 data/

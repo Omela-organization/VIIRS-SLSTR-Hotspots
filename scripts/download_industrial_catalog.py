@@ -3,6 +3,7 @@ from pathlib import Path
 
 import geopandas as gpd
 
+# берём путь к сырому каталогу
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = PROJECT_ROOT / "data" / "external" / "catalogs" / "raw_ma2024"
 OUTPUT_PATH = (
