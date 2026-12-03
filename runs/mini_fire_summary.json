@@ -1,0 +1,59 @@
+[
+  {
+    "granule": "VNP14IMG.A2024183.0154.002.2024183121838",
+    "hotspots": 201,
+    "mean_frp_mw": 10.3,
+    "max_frp_mw": 53.1,
+    "lat_range": [
+      53.204,
+      70.695
+    ],
+    "lon_range": [
+      120.279,
+      148.689
+    ],
+    "confidence": {
+      "low": 1,
+      "nominal": 190,
+      "high": 10
+    }
+  },
+  {
+    "granule": "VNP14IMG.A2024183.0330.002.2024183121839",
+    "hotspots": 233,
+    "mean_frp_mw": 8.5,
+    "max_frp_mw": 41.8,
+    "lat_range": [
+      37.425,
+      52.478
+    ],
+    "lon_range": [
+      123.0,
+      140.99
+    ],
+    "confidence": {
+      "low": 10,
+      "nominal": 217,
+      "high": 6
+    }
+  },
+  {
+    "granule": "VNP14IMG.A2024183.0512.002.2024183125418",
+    "hotspots": 3255,
+    "mean_frp_mw": 16.4,
+    "max_frp_mw": 406.3,
+    "lat_range": [
+      32.613,
+      56.413
+    ],
+    "lon_range": [
+      94.924,
+      131.432
+    ],
+    "confidence": {
+      "low": 132,
+      "nominal": 2786,
+      "high": 337
+    }
+  }
+]
