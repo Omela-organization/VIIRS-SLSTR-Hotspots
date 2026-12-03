@@ -1,31 +1,54 @@
 """Лесная маска Hansen GFC 30 м, тайл 50N_130E (Приморье). HS-03, Д-6."""
 from pathlib import Path
-
 import numpy as np
 import rasterio
-from rasterio.windows import from_bounds
+from rasterio.windows import from_bounds, Window
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MASK_DIR = PROJECT_ROOT / "data" / "external" / "masks"
 MASK_DIR.mkdir(parents=True, exist_ok=True)
 OUTPUT_PATH = MASK_DIR / "forest_mask_30m.tif"
 
-# Тайл 50N_130E: верхний левый угол 50N, 130E -> покрывает 40-50N, 130-140E (Приморье)
 COG_URL = (
     "https://storage.googleapis.com/earthenginepartners-hansen/"
     "GFC-2025-v1.13/Hansen_GFC-2025-v1.13_treecover2000_50N_130E.tif"
 )
 
-# Границы окна Приморья (запала, юг, восток, север)
-AOI = (130.0, 42.0, 140.0, 50.0)
+LOCAL_TIF = MASK_DIR / "treecover2000_50N_130E.tif"
 
-# FAO-порог: покрытие лесом >= 30% = лес
+AOI = (130.0, 42.0, 140.0, 50.0)
 TREECOVER_THRESHOLD = 30
 
+# Размер чанка для построчной обработки (память около 10 МБ)
+CHUNK = 1000
+
+
+def download_file(url, path):
+    """Скачивает файл, если его нет локально."""
+    if path.exists():
+        print(f"Локальный файл найден: {path.name} "
+              f"({path.stat().st_size / 1e6:.1f} МБ)")
+        return
+
+    import urllib.request
+
+    print(f"Локального файла нет, скачиваю: {url}")
+
+    def progress(block_num, block_size, total_size):
+        downloaded = block_num * block_size
+        if total_size > 0:
+            pct = 100 * downloaded / total_size
+            print(f"\r  {pct:.0f}% ({downloaded / 1e6:.1f} / {total_size / 1e6:.1f} МБ)",
+                  end="")
+
+    urllib.request.urlretrieve(url, path, reporthook=progress)
+    print(f"\nСохранено: {path.name} ({path.stat().st_size / 1e6:.1f} МБ)")
 
 def main():
-    print(f"Открываю COG: {COG_URL}")
-    with rasterio.open(COG_URL) as src:
+    download_file(COG_URL, LOCAL_TIF)
+
+    print(f"\nЧитаю тайл: {LOCAL_TIF.name}")
+    with rasterio.open(LOCAL_TIF) as src:
         print(f"  CRS: {src.crs}")
         print(f"  Bounds тайла: {src.bounds}")
         print(f"  Полный размер: {src.width} x {src.height}")
@@ -34,14 +57,32 @@ def main():
         print(f"  Окно: col_off={int(window.col_off)}, row_off={int(window.row_off)}, "
               f"width={int(window.width)}, height={int(window.height)}")
 
-        treecover = src.read(1, window=window)
         out_transform = src.window_transform(window)
         out_crs = src.crs
 
-    valid = treecover != 255
-    forest = np.where(valid & (treecover >= TREECOVER_THRESHOLD), 1, 0).astype(np.uint8)
-    forest[~valid] = 255  # сохраняем nodata
+        h = int(window.height)
+        w = int(window.width)
 
+        # Создаём выходной массив сразу (uint8, ~1.28 ГБ для 32000×40000)
+        # Если памяти мало — можно писать по чанкам в файл
+        forest = np.empty((h, w), dtype=np.uint8)
+
+        # Обрабатываем по чанкам строк
+        for row_start in range(0, h, CHUNK):
+            row_end = min(row_start + CHUNK, h)
+            chunk_window = Window(window.col_off, window.row_off + row_start,
+                                  w, row_end - row_start)
+
+            treecover = src.read(1, window=chunk_window)
+
+            valid = treecover != 255
+            chunk = np.where(valid & (treecover >= TREECOVER_THRESHOLD),
+                             np.uint8(1), np.uint8(0))
+            chunk[~valid] = 255
+
+            forest[row_start:row_end, :] = chunk
+
+    # Записываем результат
     with rasterio.open(
         OUTPUT_PATH, "w",
         driver="GTiff",

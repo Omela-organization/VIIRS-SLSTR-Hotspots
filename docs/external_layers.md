@@ -72,7 +72,7 @@
 | smoke | VNP14IMG | 3 | 5.3 МБ | август 2024 |
 | swath_edge | VNP09GA | 2 | 209.7 МБ | июнь 2024 |
 
-Скачивается `scripts/download_test_sets.py` (идемпотентен, пропускает уже скачанные). Авторизация неинтерактивная: `earthaccess.login()` сначала пробует переменные окружения `EARTHDATA_USERNAME`/`EARTHDATA_PASSWORD`, затем `~/_netrc` (на Windows) или `~/.netrc` (на Linux/macOS). Учётные данные в репозиторий не попадают.
+Скачивается `scripts/download_test_sets.py` (идемпотентен, пропускает уже скачанные)
 
 ---
 

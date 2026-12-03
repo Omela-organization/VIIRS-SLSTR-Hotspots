@@ -17,16 +17,8 @@ env/
 
 runs/demo/*
 
-data/
-*.nc
-*.tif
-*.h5
-
 # не игнорируем код кригинга
 !external/omelagrid_kriging/
-
-!data/**/.gitkeep
-!data/external/catalogs/*.parquet
 
 *.egg-info/
 *.egg-info
