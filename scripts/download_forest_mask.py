@@ -1,8 +1,9 @@
 """Лесная маска Hansen GFC 30 м, тайл 50N_130E (Приморье). HS-03, Д-6."""
 from pathlib import Path
+
 import numpy as np
 import rasterio
-from rasterio.windows import from_bounds, Window
+from rasterio.windows import Window, from_bounds
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 MASK_DIR = PROJECT_ROOT / "data" / "external" / "masks"

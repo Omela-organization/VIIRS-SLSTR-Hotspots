@@ -2,7 +2,6 @@
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import numpy as np
 import xarray as xr
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
