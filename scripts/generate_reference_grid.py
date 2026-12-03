@@ -1,8 +1,7 @@
 """Генерация эталонной сетки 240 м для Приморского края (HS-03)."""
-from pathlib import Path
-
 import numpy as np
 import xarray as xr
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 GRID_DIR = PROJECT_ROOT / "data" / "external" / "grids"
@@ -36,7 +35,7 @@ def main():
 
     print(f"Размер сетки: {len(lat)} × {len(lon)} = {len(lat) * len(lon):,} ячеек")
 
-    # Маска: 1 = активная ячейка (для разработки заполняем весь прямоугольник)
+    # Маска: 1 = активная ячейка
     mask = np.ones((len(lat), len(lon)), dtype=np.int8)
 
     # Создаём датасет с теми же атрибутами, что ожидает кригинг-модель

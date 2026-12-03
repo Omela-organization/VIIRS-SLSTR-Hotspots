@@ -12,8 +12,8 @@ OUTPUT_PATH = MASK_DIR / "forest_mask_30m.tif"
 
 # Тайл 50N_130E: верхний левый угол 50N, 130E -> покрывает 40-50N, 130-140E (Приморье)
 COG_URL = (
-    "https://storage.googleapis.com/earthenginepartners-hansen/GFC-2019-v1.7/"
-    "Hansen_GFC-2019-v1.7_treecover2000_50N_130E.tif"
+    "https://storage.googleapis.com/earthenginepartners-hansen/"
+    "GFC-2025-v1.13/Hansen_GFC-2025-v1.13_treecover2000_50N_130E.tif"
 )
 
 # Границы окна Приморья (запала, юг, восток, север)

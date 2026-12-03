@@ -6,16 +6,16 @@
 
 ## Сводная таблица
 
-| Слой / набор | Путь | Формат | Источник |
-|---|---|---|---|
-| Лесная маска | `data/external/masks/forest_mask_30m.tif` | GeoTIFF | Hansen GFC 30 м |
+| Слой / набор                    | Путь | Формат | Источник |
+|---------------------------------|---|---|---|
+| Лесная маска                    | `data/external/masks/forest_mask_30m.tif` | GeoTIFF | Hansen GFC 30 м |
 | Каталог промышленных источников | `data/external/catalogs/industrial_heat_sources_ma2024.parquet` | GeoParquet | Ma et al., 2024 |
-| Эталонная сетка 240 м | `data/external/grids/ReferenceSpatialGrid.nc` | NetCDF | сгенерирована |
-| Кригинг-модель | `external/omelagrid_kriging/` | Python | netcdf-kriging-scaler |
-| Мини-набор пролётов | `data/test_sets/mini/` | HDF5, NetCDF | NASA Earthdata |
-| Т-2 «Чистые сцены» | `data/test_sets/T2_clean_scenes/` | - | критерии в `docs/test_sets_criteria.md` |
-| Т-4 «Эталонные пожары» | `data/test_sets/T4_reference_fires/` | - | критерии в `docs/test_sets_criteria.md` |
-| Т-5 «Гари» | `data/test_sets/T5_burn_scars/` | - | критерии в `docs/test_sets_criteria.md` |
+| Эталонная сетка 240 м           | `data/external/grids/ReferenceSpatialGrid.nc` | NetCDF | сгенерирована |
+| Кригинг-модель                  | `external/omelagrid_kriging/` | Python | netcdf-kriging-scaler |
+| Мини-набор пролётов             | `data/test_sets/mini/` | HDF5, NetCDF | NASA Earthdata |
+| Т-2 "Чистые сцены"              | `data/test_sets/T2_clean_scenes/` | - | критерии в `docs/test_sets_criteria.md` |
+| Т-4 "Эталонные пожары"          | `data/test_sets/T4_reference_fires/` | - | критерии в `docs/test_sets_criteria.md` |
+| Т-5 "Гари"                      | `data/test_sets/T5_burn_scars/` | - | критерии в `docs/test_sets_criteria.md` |
 
 Бинарные данные в git не попадают (`.gitignore` на `data/`). В репозитории - скрипты подготовки и документация.
 
@@ -76,11 +76,6 @@
 
 ---
 
-## Наборы Т-2, Т-4, Т-5
-
-Папки созданы, критерии отбора зафиксированы в `docs/test_sets_criteria.md`. Состав формируется на этапах 1 и 5 по критериям ТЗ 10.1.
-
----
 
 ## Скрипты подготовки
 
