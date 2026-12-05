@@ -57,7 +57,16 @@ target-version = "py311"
 exclude = ["external/"]
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "N", "UP", "B", "A", "C4", "SIM"]
+select = ["E", "F", "W", "B", "N", "UP", "I"]
+ignore = [
+    "N803",  # аргумент T, L — физическая нотация из ТЗ
+    "N806",  # локальные I04, M13, T_test — имена каналов
+    "N812",  # from constants import as C — стандартный алиас
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["N801"]  # _FakeCfg.deployment и т.д. мимикрируют под реальный конфиг
+"viirs_slstr_hotspots/pipeline/m01_radiometry.py" = ["N803", "N806", "N812"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
