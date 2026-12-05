@@ -125,7 +125,7 @@ def run(
             "pair_status": pair.pair_status,
         }
 
-        if pair.m_missing or mod is None or img_geo is None or mod_geo is None:
+        if pair.m_missing or img is None or mod is None or img_geo is None or mod_geo is None:
             granules_out.append({**base_entry, "data_path": None, "m_missing": True,
                                  "error_code": "M_OR_GEO_MISSING"})
             continue

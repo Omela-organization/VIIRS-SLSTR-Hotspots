@@ -9,10 +9,7 @@ import numpy as np
 
 from viirs_slstr_hotspots import constants as C
 
-try:
-    _trapezoid = np.trapezoid
-except AttributeError:  # numpy < 2.0
-    _trapezoid = np.trapz
+from numpy import trapezoid
 
 
 # M0-имена каналов (используются в data_path .npz и в bundle)
@@ -94,11 +91,11 @@ def band_radiance(lam, rsr, T):
         raise ValueError("СХК содержит NaN/Inf")
     if np.any(rsr < 0):
         raise ValueError("СХК содержит отрицательные значения")
-    denom = _trapezoid(rsr, lam)
+    denom = trapezoid(rsr, lam)
     if not np.isfinite(denom) or denom <= 0:
         raise ValueError("Некорректная нормировка СХК")
     blackbody = planck(lam, t)
-    num = _trapezoid(blackbody * rsr[None, :], lam, axis=1)
+    num = trapezoid(blackbody * rsr[None, :], lam, axis=1)
     return num / denom
 
 
