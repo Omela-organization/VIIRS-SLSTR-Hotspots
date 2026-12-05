@@ -6,11 +6,9 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-
-from viirs_slstr_hotspots import constants as C
-
 from numpy import trapezoid
 
+from viirs_slstr_hotspots import constants as C
 
 # M0-имена каналов (используются в data_path .npz и в bundle)
 VIIRS_BANDS = ("I04", "I05", "M13", "M15", "M10", "M11")
