@@ -93,6 +93,15 @@ class AcceptanceConfig(BaseModel):
     p8_flare_class_frac: float
 
 
+class M02Config(BaseModel):
+    model_config = ModelConfig
+
+    folded_i4_k: float
+    saturated_i4_k: float
+    mixed_saturation_z11_threshold: float
+    bowtie_scan_rows: int = Field(gt=0)
+
+
 class DeploymentConfig(BaseModel):
     model_config = ModelConfig
 
@@ -112,6 +121,7 @@ class Config(BaseModel):
     compute: ComputeConfig
     output: OutputConfig
     acceptance: AcceptanceConfig
+    m02: M02Config
     deployment: DeploymentConfig
 
 

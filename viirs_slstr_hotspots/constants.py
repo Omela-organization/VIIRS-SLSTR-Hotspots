@@ -71,3 +71,12 @@ M13_NOISE = 0.007
 # Границы зон объединения VIIRS
 VIIRS_AGGREGATION_BOUNDARY_1 = 31.6
 VIIRS_AGGREGATION_BOUNDARY_2 = 44.7
+
+# Число I-строк в одном скане VIIRS
+VIIRS_I_ROWS_PER_SCAN = 32
+
+# Доля столбцов строки скана, перекрытых следующим сканом, при которой строка – дубль bow-tie
+BOWTIE_OVERLAP_FRACTION = 0.5
+
+# Радиус поиска двойника пикселя в соседнем скане, градусы (около одного пикселя 375 м); PROPOSED
+BOWTIE_MATCH_RADIUS_DEG = 0.0035
