@@ -37,13 +37,11 @@ from numba import njit
 from pyproj import Transformer
 from pyproj.aoi import AreaOfInterest
 from pyproj.database import query_utm_crs_info
-from scipy.spatial import cKDTree
+from scipy.spatial import ckdtree
 
-try:
-    from pyinterpolate import build_experimental_variogram, build_theoretical_variogram
-except Exception:  # pragma: no cover - pyinterpolate is optional at import time
-    build_experimental_variogram = None
-    build_theoretical_variogram = None
+
+build_experimental_variogram = None
+build_theoretical_variogram = None
 
 
 LOGGER = logging.getLogger("omelagrid.kriging")
@@ -144,7 +142,7 @@ class _SpatialCache:
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.center_geometry_key: Optional[tuple[object, ...]] = None
-        self.center_geometry: Optional[tuple[np.ndarray, cKDTree, CoordinateTransformer]] = None
+        self.center_geometry: Optional[tuple[np.ndarray, ckdtree, CoordinateTransformer]] = None
         self.target_geometry_cache: Optional[tuple[tuple[int, bytes, bytes], np.ndarray]] = None
         self.neighbor_query_cache: Optional[
             tuple[tuple[int, bytes, float, int], np.ndarray, np.ndarray]
