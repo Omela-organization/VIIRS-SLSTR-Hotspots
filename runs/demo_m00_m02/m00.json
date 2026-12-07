@@ -1,0 +1,22 @@
+{
+  "status": "success",
+  "error_code": null,
+  "aoi_bbox": [
+    130.9,
+    42.9,
+    137.1,
+    48.1
+  ],
+  "granules": [
+    {
+      "granule_id": "VJ102IMG.A2024183.0218.021.2024183105301",
+      "platform": "NOAA20",
+      "img_cmr_id": "G3140208444-LAADS",
+      "mod_cmr_id": "G3140208447-LAADS",
+      "pair_status": "paired",
+      "data_path": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m00_npz\\VJ102IMG.A2024183.0218.021.2024183105301.npz",
+      "m_missing": false,
+      "error_code": null
+    }
+  ]
+}

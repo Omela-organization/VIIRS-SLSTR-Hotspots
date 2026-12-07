@@ -18,17 +18,13 @@ _I_BT_BANDS = ("I04", "I05")
 _M_BT_BANDS = ("M13", "M15")
 _M_REFL_BANDS = ("M10", "M11")
 
-_I_GEO = (
-    ("latitude", "lat_i"),
-    ("longitude", "lon_i"),
+_I_ANGLES = (
     ("solar_zenith_angle", "sza_i"),
     ("satellite_zenith_angle", "vza_i"),
     ("satellite_azimuth_angle", "vaa_i"),
     ("solar_azimuth_angle", "saa_i"),
 )
-_M_GEO = (
-    ("latitude", "lat_m"),
-    ("longitude", "lon_m"),
+_M_ANGLES = (
     ("solar_zenith_angle", "sza_m"),
     ("satellite_zenith_angle", "vza_m"),
     ("satellite_azimuth_angle", "vaa_m"),
@@ -43,62 +39,93 @@ def _to_float32(values):
     return arr.astype(np.float32, copy=False)
 
 
-def _open_cropped(paths, bbox):
+def _get_dataset(scn, name, calibration=None):
+    """Достаёт DataArray, поддерживая разные версии satpy."""
+    try:
+        if calibration is not None:
+            return scn[name, calibration]
+        return scn[name]
+    except (KeyError, TypeError):
+        return scn[name]
+
+
+def _extract_lat_lon(ref_da):
+    """Достаёт 2D массивы lat/lon из SwathDefinition (area) или coords."""
+    area = ref_da.attrs.get("area")
+    if area is not None and hasattr(area, "get_lonlats"):
+        lons, lats = area.get_lonlats()
+        return _to_float32(lats), _to_float32(lons)
+    if "latitude" in ref_da.coords and "longitude" in ref_da.coords:
+        return (
+            _to_float32(ref_da.coords["latitude"].values),
+            _to_float32(ref_da.coords["longitude"].values),
+        )
+    raise KeyError("Не удалось извлечь latitude/longitude из area/coords DataArray")
+
+
+def _bbox_slices_m(lat_m: np.ndarray, lon_m: np.ndarray, bbox):
+    """Возвращает (r0, r1, c0, c1) на M-сетке для bbox=(lon_min, lat_min, lon_max, lat_max)."""
+    hm, wm = lat_m.shape
+    if bbox is None:
+        return 0, hm, 0, wm
+    lon_min, lat_min, lon_max, lat_max = bbox
+    inside = (
+        np.isfinite(lat_m)
+        & np.isfinite(lon_m)
+        & (lon_m >= lon_min)
+        & (lon_m <= lon_max)
+        & (lat_m >= lat_min)
+        & (lat_m <= lat_max)
+    )
+    rows, cols = np.nonzero(inside)
+    if rows.size == 0:
+        raise ValueError(f"Гранула не пересекается с bbox={bbox}")
+    return int(rows.min()), int(rows.max()) + 1, int(cols.min()), int(cols.max()) + 1
+
+
+def _load_scene_sliced(paths, bt_bands, refl_bands, angle_mapping, lat_key, lon_key, row_slice, col_slice):
+    """Открывает Scene, загружает каналы и углы и вырезает по срезам."""
     from satpy import Scene
 
     scn = Scene(filenames=[str(p) for p in paths], reader="viirs_l1b")
-    if bbox is not None:
-        try:
-            scn = scn.crop(bbox=bbox)
-        except TypeError:
-            scn = scn.crop(ll_bbox=bbox)
-    return scn
+    scn.load(list(bt_bands), calibration="brightness_temperature")
 
-
-def _get_array(scn, name, calibration=None):
-    """Достаёт массив, поддерживая разные версии satpy."""
+    has_radiance = False
     try:
-        if calibration is not None:
-            return scn[name, calibration].values
-        return scn[name].values
-    except (KeyError, TypeError):
-        return scn[name].values
-
-
-def _load_bt_radiance(scn, bands):
-    """BT и radiance для тепловых каналов. Radiance - best-effort."""
-    scn.load(list(bands), calibration="brightness_temperature")
-    out = {
-        f"{b}_bt": _to_float32(_get_array(scn, b, "brightness_temperature"))
-        for b in bands
-    }
-
-    try:
-        scn.load(list(bands), calibration="radiance")
-        rad = {
-            f"{b}_radiance": _to_float32(_get_array(scn, b, "radiance"))
-            for b in bands
-        }
-        out.update(rad)
+        scn.load(list(bt_bands), calibration="radiance")
+        has_radiance = True
     except Exception as exc:
-        # Радиансы нужны только для строгого режима П-1
         logger.warning("radiance_load_failed", error=str(exc))
 
-    return out
+    if refl_bands:
+        scn.load(list(refl_bands), calibration="reflectance")
 
+    scn.load([src for src, _ in angle_mapping])
 
-def _load_refl(scn, bands):
-    scn.load(list(bands), calibration="reflectance")
-    return {
-        f"{b}_refl": _to_float32(_get_array(scn, b, "reflectance"))
-        for b in bands
+    ref_da = _get_dataset(scn, bt_bands[0], "brightness_temperature")
+    lat_full, lon_full = _extract_lat_lon(ref_da)
+
+    out = {
+        lat_key: lat_full[row_slice, col_slice],
+        lon_key: lon_full[row_slice, col_slice],
     }
-
-
-def _load_geo(scn, mapping):
-    names = [src for src, _ in mapping]
-    scn.load(names)
-    return {dst: _to_float32(scn[src].values) for src, dst in mapping}
+    for b in bt_bands:
+        out[f"{b}_bt"] = _to_float32(
+            _get_dataset(scn, b, "brightness_temperature")[row_slice, col_slice].values
+        )
+    if has_radiance:
+        for b in bt_bands:
+            out[f"{b}_radiance"] = _to_float32(
+                _get_dataset(scn, b, "radiance")[row_slice, col_slice].values
+            )
+    if refl_bands:
+        for b in refl_bands:
+            out[f"{b}_refl"] = _to_float32(
+                _get_dataset(scn, b, "reflectance")[row_slice, col_slice].values
+            )
+    for src, dst in angle_mapping:
+        out[dst] = _to_float32(_get_dataset(scn, src)[row_slice, col_slice].values)
+    return out
 
 
 def _trim_to_2x(i_arr, m_arr):
@@ -126,35 +153,31 @@ def read_pair_to_npz(
     if not m_paths:
         raise FileNotFoundError("Нет M-файлов для пары (m_missing)")
 
-    i_scn = _open_cropped(i_paths, bbox)
-    m_scn = _open_cropped(m_paths, bbox)
+    # Сначала находим срез на M-сетке по lat_m/lon_m и пересчитываем его в 2x на I-сетку
+    from satpy import Scene
 
-    i_bt_rad = _load_bt_radiance(i_scn, _I_BT_BANDS)
-    i_geo = _load_geo(i_scn, _I_GEO)
+    m_probe = Scene(filenames=[str(p) for p in m_paths], reader="viirs_l1b")
+    m_probe.load([_M_BT_BANDS[0]], calibration="brightness_temperature")
+    lat_m_full, lon_m_full = _extract_lat_lon(
+        _get_dataset(m_probe, _M_BT_BANDS[0], "brightness_temperature")
+    )
+    r0_m, r1_m, c0_m, c1_m = _bbox_slices_m(lat_m_full, lon_m_full, bbox)
 
-    m_bt_rad = _load_bt_radiance(m_scn, _M_BT_BANDS)
-    m_refl = _load_refl(m_scn, _M_REFL_BANDS)
-    m_geo = _load_geo(m_scn, _M_GEO)
+    sl_m = (slice(r0_m, r1_m), slice(c0_m, c1_m))
+    sl_i = (slice(2 * r0_m, 2 * r1_m), slice(2 * c0_m, 2 * c1_m))
 
-    # Единые формы I и M
-    i_ref = next(iter(i_bt_rad.values()))
-    m_ref = next(iter(m_bt_rad.values()))
+    i_data = _load_scene_sliced(i_paths, _I_BT_BANDS, (), _I_ANGLES, "lat_i", "lon_i", sl_i[0], sl_i[1])
+    m_data = _load_scene_sliced(m_paths, _M_BT_BANDS, _M_REFL_BANDS, _M_ANGLES, "lat_m", "lon_m", sl_m[0], sl_m[1])
+
+    i_ref = i_data[f"{_I_BT_BANDS[0]}_bt"]
+    m_ref = m_data[f"{_M_BT_BANDS[0]}_bt"]
     i_ref_trim, m_ref_trim = _trim_to_2x(i_ref, m_ref)
     hi, wi = i_ref_trim.shape
     hm, wm = m_ref_trim.shape
 
-    def trim_i(arr):
-        return arr[:hi, :wi]
-
-    def trim_m(arr):
-        return arr[:hm, :wm]
-
     merged = {
-        **{k: trim_i(v) for k, v in i_bt_rad.items()},
-        **{k: trim_i(v) for k, v in i_geo.items()},
-        **{k: trim_m(v) for k, v in m_bt_rad.items()},
-        **{k: trim_m(v) for k, v in m_refl.items()},
-        **{k: trim_m(v) for k, v in m_geo.items()},
+        **{k: v[:hi, :wi] for k, v in i_data.items()},
+        **{k: v[:hm, :wm] for k, v in m_data.items()},
     }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)

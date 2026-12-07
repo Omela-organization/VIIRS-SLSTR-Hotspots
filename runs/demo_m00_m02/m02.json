@@ -1,0 +1,17 @@
+{
+  "status": "ok",
+  "pass": 1,
+  "granules_processed": 1,
+  "granules_succeeded": 1,
+  "granules": [
+    {
+      "granule_id": "VJ102IMG.A2024183.0218.021.2024183105301",
+      "platform": "NOAA-20",
+      "output_path": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_granules\\m02\\m02_VJ102IMG.A2024183.0218.021.2024183105301.npz",
+      "m01_path": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_granules\\m01_VJ102IMG.A2024183.0218.021.2024183105301.npz",
+      "n_pixels": 224664,
+      "n_candidates": 167832,
+      "n_background": 167832
+    }
+  ]
+}

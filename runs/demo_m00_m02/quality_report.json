@@ -1,0 +1,166 @@
+{
+  "validation": {
+    "valid_count": 0,
+    "invalid_count": 0,
+    "errors": [],
+    "warnings": []
+  },
+  "m00": {
+    "ok": true,
+    "result": {
+      "status": "success",
+      "error_code": null,
+      "aoi_bbox": [
+        130.9,
+        42.9,
+        137.1,
+        48.1
+      ],
+      "granules": [
+        {
+          "granule_id": "VJ102IMG.A2024183.0218.021.2024183105301",
+          "platform": "NOAA20",
+          "img_cmr_id": "G3140208444-LAADS",
+          "mod_cmr_id": "G3140208447-LAADS",
+          "pair_status": "paired",
+          "data_path": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m00_npz\\VJ102IMG.A2024183.0218.021.2024183105301.npz",
+          "m_missing": false,
+          "error_code": null
+        }
+      ]
+    }
+  },
+  "m01": {
+    "ok": true,
+    "result": {
+      "status": "ok",
+      "granules_processed": 1,
+      "granules_succeeded": 1,
+      "granules_skipped": [],
+      "tables_built": 6,
+      "lut": {
+        "t_min": 150.0,
+        "t_max": 400.0,
+        "step": 0.1,
+        "dir": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_lut"
+      },
+      "tables": [
+        {
+          "platform": "NOAA-20",
+          "band": "I04",
+          "lut_file": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_lut\\NOAA-20_I04.npz",
+          "n_points": 2501,
+          "t_min": 150.0,
+          "t_max": 399.9999999999858,
+          "t_step": 0.1
+        },
+        {
+          "platform": "NOAA-20",
+          "band": "I05",
+          "lut_file": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_lut\\NOAA-20_I05.npz",
+          "n_points": 2501,
+          "t_min": 150.0,
+          "t_max": 399.9999999999858,
+          "t_step": 0.1
+        },
+        {
+          "platform": "NOAA-20",
+          "band": "M10",
+          "lut_file": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_lut\\NOAA-20_M10.npz",
+          "n_points": 2501,
+          "t_min": 150.0,
+          "t_max": 399.9999999999858,
+          "t_step": 0.1
+        },
+        {
+          "platform": "NOAA-20",
+          "band": "M11",
+          "lut_file": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_lut\\NOAA-20_M11.npz",
+          "n_points": 2501,
+          "t_min": 150.0,
+          "t_max": 399.9999999999858,
+          "t_step": 0.1
+        },
+        {
+          "platform": "NOAA-20",
+          "band": "M13",
+          "lut_file": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_lut\\NOAA-20_M13.npz",
+          "n_points": 2501,
+          "t_min": 150.0,
+          "t_max": 399.9999999999858,
+          "t_step": 0.1
+        },
+        {
+          "platform": "NOAA-20",
+          "band": "M15",
+          "lut_file": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_lut\\NOAA-20_M15.npz",
+          "n_points": 2501,
+          "t_min": 150.0,
+          "t_max": 399.9999999999858,
+          "t_step": 0.1
+        }
+      ],
+      "granules": [
+        {
+          "granule_id": "VJ102IMG.A2024183.0218.021.2024183105301",
+          "platform": "NOAA-20",
+          "output_path": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_granules\\m01_VJ102IMG.A2024183.0218.021.2024183105301.npz",
+          "shape_i": [
+            1012,
+            222
+          ],
+          "shape_m": [
+            506,
+            111
+          ],
+          "p1_roundtrip": {
+            "I04": {
+              "mode": "roundtrip",
+              "n_valid": 167832,
+              "max_error_k": 0.0,
+              "n_beyond_0_05k": 0
+            },
+            "I05": {
+              "mode": "roundtrip",
+              "n_valid": 167832,
+              "max_error_k": 0.0,
+              "n_beyond_0_05k": 0
+            },
+            "M13": {
+              "mode": "roundtrip",
+              "n_valid": 41958,
+              "max_error_k": 0.0,
+              "n_beyond_0_05k": 0
+            },
+            "M15": {
+              "mode": "roundtrip",
+              "n_valid": 41958,
+              "max_error_k": 0.0,
+              "n_beyond_0_05k": 0
+            }
+          }
+        }
+      ]
+    }
+  },
+  "m02": {
+    "ok": true,
+    "result": {
+      "status": "ok",
+      "pass": 1,
+      "granules_processed": 1,
+      "granules_succeeded": 1,
+      "granules": [
+        {
+          "granule_id": "VJ102IMG.A2024183.0218.021.2024183105301",
+          "platform": "NOAA-20",
+          "output_path": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_granules\\m02\\m02_VJ102IMG.A2024183.0218.021.2024183105301.npz",
+          "m01_path": "C:\\code\\myBeautifulProjects\\VIIRS-SLSTR-Hotspots\\runs\\demo_m00_m02\\m01_granules\\m01_VJ102IMG.A2024183.0218.021.2024183105301.npz",
+          "n_pixels": 224664,
+          "n_candidates": 167832,
+          "n_background": 167832
+        }
+      ]
+    }
+  }
+}

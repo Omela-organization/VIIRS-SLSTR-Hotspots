@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import os
+import re
 import shutil
 import time
 from pathlib import Path
@@ -11,6 +13,13 @@ from typing import Any
 from .models import DownloadRecord, GranuleRecord
 from .search import AcquisitionError
 from .validation import validate_downloaded_file
+
+logger = logging.getLogger(__name__)
+
+
+def _safe_filename(name: str) -> str:
+    """Заменяет символы, запрещённые в именах файлов (включая ':' на Windows)."""
+    return re.sub(r'[<>:"/\\|?*]', "_", Path(name).name)
 
 
 def earthaccess_login() -> Any:
@@ -43,8 +52,9 @@ def download_granules(
     """Скачивает недостающие файлы и пропускает уже проверенные копии."""
     earthaccess = earthaccess_login()
     downloaded: list[DownloadRecord] = []
+    total = len(records)
 
-    for record in records:
+    for idx, record in enumerate(records, start=1):
         platform_directory = destination_root / record.platform
         resolution_directory = platform_directory / record.resolution
         product_directory = resolution_directory / (
@@ -52,9 +62,13 @@ def download_granules(
         )
         product_directory.mkdir(parents=True, exist_ok=True)
 
-        filename = record.filename or f"{record.cmr_granule_id}.h5"
-        final_path = product_directory / Path(filename).name
+        filename = _safe_filename(record.filename or f"{record.cmr_granule_id}.nc")
+        final_path = product_directory / filename
         expected_size = record.file_size
+
+        logger.info("[%d/%d] Проверка/загрузка %s (%s %s %s)",
+                    idx, total, record.cmr_granule_id,
+                    record.platform, record.resolution, record.product_type)
 
         if final_path.is_file():
             try:
@@ -65,6 +79,7 @@ def download_granules(
             except AcquisitionError:
                 final_path.unlink(missing_ok=True)
             else:
+                logger.info("[%d/%d] Уже скачан и валиден: %s", idx, total, final_path.name)
                 downloaded.append(
                     DownloadRecord(
                         granule=record,
@@ -86,7 +101,6 @@ def download_granules(
             )
             temporary_path.unlink(missing_ok=True)
             try:
-                temporary_path.touch()
                 returned = earthaccess.download(
                     [record.earthaccess_result],
                     str(product_directory),
@@ -98,16 +112,36 @@ def download_granules(
                     for value in returned
                     if Path(value).is_file()
                 ]
-                if candidates:
-                    source_path = candidates[0]
-                    if source_path != temporary_path and source_path != final_path:
-                        shutil.move(str(source_path), str(temporary_path))
+                if not candidates:
+                    raise AcquisitionError(
+                        "DOWNLOAD_FAILED",
+                        f"earthaccess не вернул файл для {record.cmr_granule_id}",
+                    )
+
+                source_path = candidates[0]
+                if not final_path.suffix and source_path.suffix:
+                    final_path = product_directory / _safe_filename(source_path.name)
+                    record.filename = final_path.name
+                    temporary_path = product_directory / (
+                        f".{final_path.name}.{attempt}.part"
+                    )
+                    temporary_path.unlink(missing_ok=True)
+
+                if source_path != temporary_path and source_path != final_path:
+                    shutil.move(str(source_path), str(temporary_path))
+
+                target_to_check = final_path if source_path == final_path else temporary_path
                 checksum = validate_downloaded_file(
-                    temporary_path,
+                    target_to_check,
                     expected_size=expected_size,
                 )
-                os.replace(temporary_path, final_path)
+                if target_to_check != final_path:
+                    os.replace(target_to_check, final_path)
+
                 temporary_path = None
+                logger.info("[%d/%d] Готово: %s (%.1f МБ)",
+                            idx, total, final_path.name,
+                            final_path.stat().st_size / 1e6)
                 downloaded.append(
                     DownloadRecord(
                         granule=record,
@@ -122,6 +156,9 @@ def download_granules(
                 break
             except Exception as exc:
                 last_error = exc
+                logger.warning("[%d/%d] Попытка %d/%d не удалась (%s): %s",
+                               idx, total, attempt + 1, retries,
+                               record.cmr_granule_id, exc)
                 if temporary_path is not None:
                     temporary_path.unlink(missing_ok=True)
                 time.sleep(timeout_seconds * (attempt + 1))
