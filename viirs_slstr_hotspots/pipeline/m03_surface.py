@@ -285,7 +285,6 @@ def run(cfg, inputs, outputs, journal, quality):
         if not m0_npz.is_file():
             logger.warning("m0_npz_missing", path=str(m0_npz))
             continue
-
         masks, counters = _process_granule(g, m0_npz, forest_path, surface_cfg)
 
         out_npz = granules_dir / f"m03_{counters['granule_id']}.npz"
