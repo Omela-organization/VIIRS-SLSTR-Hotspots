@@ -29,7 +29,7 @@ class AlgorithmConfig(BaseModel):
     min_tail_points: int = Field(gt=0)
     tail_confidence: float = Field(ge=0, le=1)
     twilight_bounds_deg: list[float] = Field(min_length=2, max_length=2)
-    psf_energy_frac: float = Field(gt=0)
+    psf_energy_frac: float = Field(gt=0, lt=1)
     crowded_window_frac: float = Field(ge=0, le=1)
     ndsi_bimodal_ratio: float = Field(ge=0)
     max_window_viirs_i: int = Field(gt=0)
@@ -65,7 +65,7 @@ class ComputeConfig(BaseModel):
     regression_subsample: int
     irls_tol: float
     irls_max_iter: int
-    monte_carlo_trials: int
+    monte_carlo_trials: int = Field(gt=0)
     warmup_window_days: int
     kriging_tile: int
     zarr_block: list[int]
