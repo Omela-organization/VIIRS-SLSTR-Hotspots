@@ -186,7 +186,7 @@ def save_visualizations(run_dir: Path, log: logging.Logger, top_k_csv: int = 500
         axes[1, 0].set_title("M2 маски (0:фон, 1:fill, 2:folded, 3:sat)")
         fig.colorbar(im3, ax=axes[1, 0], fraction=0.046)
 
-        im4 = axes[1, 1].imshow(glint, cmap="viridis", vmin=0, vmax=60)
+        im4 = axes[1, 1].imshow(glint, cmap="viridis", vmin=0, vmax=160)
         axes[1, 1].set_title("Угол блика glint_i (deg)")
         fig.colorbar(im4, ax=axes[1, 1], fraction=0.046)
 

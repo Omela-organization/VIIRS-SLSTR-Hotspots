@@ -7,14 +7,14 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy.spatial import cKDTree
+from scipy.spatial import ckdtree
 
 from viirs_slstr_hotspots import constants as C
-
 
 SATURATED = 1 << 0
 FOLDED = 1 << 1
@@ -36,6 +36,40 @@ def _nested(cfg: Any, *names: str, default: Any = None) -> Any:
     return value
 
 
+def _sanitize_json(obj: Any) -> Any:
+    if isinstance(obj, float):
+        return obj if math.isfinite(obj) else None
+    if isinstance(obj, np.floating):
+        val = float(obj)
+        return val if math.isfinite(val) else None
+    if isinstance(obj, np.integer):
+        return int(obj)
+    if isinstance(obj, np.bool_):
+        return bool(obj)
+    if isinstance(obj, np.ndarray):
+        return _sanitize_json(obj.tolist())
+    if isinstance(obj, dict):
+        return {str(k): _sanitize_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_sanitize_json(v) for v in obj]
+    return obj
+
+
+def _resolve_path(raw: str | Path | None, base_dir: Path) -> Path | None:
+    if not raw:
+        return None
+    p = Path(raw)
+    if p.is_absolute():
+        return p
+    cand = base_dir / p
+    if cand.exists():
+        return cand
+    cand_parent = base_dir.parent / p
+    if cand_parent.exists():
+        return cand_parent
+    return cand
+
+
 def _read_m01_meta(inputs: dict[str, Path]) -> dict[str, Any]:
     path = inputs.get("m01")
     if path is None:
@@ -47,6 +81,7 @@ def _read_m01_meta(inputs: dict[str, Path]) -> dict[str, Any]:
                 "granule_id": path.stem,
                 "platform": "UNKNOWN",
                 "output_path": str(path),
+                "view": "I",
             }],
         }
     try:
@@ -134,14 +169,7 @@ def build_bowtie_duplicate_mask(
     vza: np.ndarray,
     scan_rows: int = C.VIIRS_I_ROWS_PER_SCAN,
 ) -> np.ndarray:
-    """Маска дублей bow-tie по геопривязке одной гранулы зоны.
-
-    Строки скана k, перекрытые строками скана k + 1 более чем наполовину, –
-    зона поиска дублей. Внутри неё каждый пиксель ищет двойника в скане k + 1
-    по координатам. Из пары дублей остаётся пиксель с меньшим зенитным углом
-    визирования vza (ближе к надиру); при равенстве – пиксель более раннего
-    скана. Пиксель без двойника не дублирует. Маска переносится на все гранулы зоны.
-    """
+    """Маска дублей bow-tie по геопривязке одной гранулы зоны."""
     lat_arr = np.asarray(lat, dtype=np.float64)
     lon_arr = np.asarray(lon, dtype=np.float64)
     vza_arr = np.asarray(vza, dtype=np.float64)
@@ -158,9 +186,13 @@ def build_bowtie_duplicate_mask(
     if n_scans < 2:
         return mask
 
+    mean_lat = np.nanmean(lat_arr)
     delta = np.nanmean(lat_arr[scan_rows:2 * scan_rows] - lat_arr[:scan_rows])
+    if not np.isfinite(mean_lat) or not np.isfinite(delta):
+        return mask
+
     direction = 1.0 if delta >= 0 else -1.0
-    x_scale = np.cos(np.deg2rad(np.nanmean(lat_arr)))
+    x_scale = np.cos(np.deg2rad(mean_lat))
     x_all = lon_arr * x_scale
 
     for k in range(n_scans - 1):
@@ -208,6 +240,11 @@ def run(cfg, inputs, outputs, journal, quality):
     if not granules:
         raise ValueError("M1 не передал ни одной гранулы")
 
+    output_json = next(iter(outputs.values()))
+    run_dir = output_json.parent
+    m02_dir = run_dir / "m02_granules"
+    m02_dir.mkdir(parents=True, exist_ok=True)
+
     folded_k = float(_nested(cfg, "m02", "folded_i4_k", default=C.I4_FOLDED_K))
     saturated_k = float(_nested(cfg, "m02", "saturated_i4_k", default=C.I4_SATURATION_K))
 
@@ -215,17 +252,33 @@ def run(cfg, inputs, outputs, journal, quality):
     for granule in granules:
         gid = granule.get("granule_id") or granule.get("id")
         platform = str(granule.get("platform") or "UNKNOWN")
-        output_path = granule.get("output_path")
-        if not gid or not output_path:
+        view = str(granule.get("view") or "I").upper()
+        output_path = _resolve_path(granule.get("output_path"), run_dir)
+        if not gid:
+            continue
+        if output_path is None or not output_path.is_file():
+            granule_records.append({
+                "granule_id": gid,
+                "platform": platform,
+                "view": view,
+                "error_code": "M01_NPZ_MISSING",
+                "message": f"Не найден файл M1: {output_path}",
+            })
             continue
 
-        path = Path(output_path)
-        with np.load(path, allow_pickle=False) as data:
+        with np.load(output_path, allow_pickle=False) as data:
             arrays = {key: np.asarray(data[key]) for key in data.files}
 
         i4 = arrays.get("I04_bt")
         if i4 is None:
-            raise ValueError(f"гранула {gid}: M1 не содержит I04_bt")
+            granule_records.append({
+                "granule_id": gid,
+                "platform": platform,
+                "view": view,
+                "error_code": "MISSING_I04_BT",
+                "message": f"гранула {gid}: M1 не содержит I04_bt",
+            })
+            continue
 
         fill_mask = detect_fill(i4)
         _record(journal, "m02_fill", int(i4.size), int(np.count_nonzero(fill_mask)), "fill")
@@ -248,7 +301,7 @@ def run(cfg, inputs, outputs, journal, quality):
         background = _apply_step(journal, "m02_saturated", background, saturated,
                                  SATURATED, flags, "saturated")
 
-        mask_path = path.parent / "m02" / f"m02_{gid}.npz"
+        mask_path = m02_dir / f"m02_{gid}.npz"
         _save_npz(mask_path, {
             "suitability": candidates,
             "background": background,
@@ -261,24 +314,29 @@ def run(cfg, inputs, outputs, journal, quality):
         granule_records.append({
             "granule_id": gid,
             "platform": platform,
+            "view": view,
             "output_path": str(mask_path),
-            "m01_path": str(path),
+            "m01_path": str(output_path),
             "n_pixels": int(i4.size),
             "n_candidates": int(np.count_nonzero(candidates)),
             "n_background": int(np.count_nonzero(background)),
         })
 
-    meta = {
+    n_ok = sum(1 for g in granule_records if not g.get("error_code"))
+    if n_ok == 0:
+        raise ValueError("M2: ни одна гранула не прошла первый проход")
+
+    meta = _sanitize_json({
         "status": "ok",
         "pass": 1,
         "granules_processed": len(granules),
-        "granules_succeeded": len(granule_records),
+        "granules_succeeded": n_ok,
         "granules": granule_records,
-    }
+    })
     for out in outputs.values():
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
-    quality.set("m02", {"ok": True, "pass": 1, "granules": len(granule_records)})
+        out.write_text(json.dumps(meta, ensure_ascii=False, indent=2, allow_nan=False), encoding="utf-8")
+    quality.set("m02", _sanitize_json({"ok": True, "pass": 1, "granules": n_ok}))
     return {"ok": True, "result": meta}
 
 
@@ -339,11 +397,7 @@ def apply_second_pass(
 
 
 def run_second_pass(cfg, granules: list[dict[str, Any]], journal, quality) -> dict[str, Any]:
-    """Второй проход по гранулам одного прибора.
-
-    Каждый элемент granules: {"mask_path", "m01_path", "z11", "platform"}.
-    Маска дублей строится один раз на зону и переиспользуется всеми гранулами.
-    """
+    """Второй проход по гранулам одного прибора."""
     scan_rows = int(_nested(cfg, "m02", "bowtie_scan_rows",
                             default=C.VIIRS_I_ROWS_PER_SCAN))
     z11_threshold = float(_nested(cfg, "m02", "mixed_saturation_z11_threshold", default=0.0))
@@ -359,10 +413,10 @@ def run_second_pass(cfg, granules: list[dict[str, Any]], journal, quality) -> di
             z11_threshold=z11_threshold,
             bowtie_cache=bowtie_cache,
         )
-    quality.set("m02_pass2", {
+    quality.set("m02_pass2", _sanitize_json({
         "ok": True,
         "pass": 2,
         "granules": len(granules),
         "bowtie_zones_cached": len(bowtie_cache),
-    })
+    }))
     return {"ok": True, "granules": len(granules), "bowtie_zones_cached": len(bowtie_cache)}
