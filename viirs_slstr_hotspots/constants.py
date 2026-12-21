@@ -80,3 +80,27 @@ BOWTIE_OVERLAP_FRACTION = 0.5
 
 # Радиус поиска двойника пикселя в соседнем скане, градусы (около одного пикселя 375 м); PROPOSED
 BOWTIE_MATCH_RADIUS_DEG = 0.0035
+
+
+# Синтетические очаги и модель ФРТ (#149)
+FRP_MIN_MW = 0.05
+FRP_MAX_MW = 50.0
+WATTS_PER_MW = 1_000_000
+PSF_SEED = 149
+# PROPOSED: номинальная полная ширина на полувысоте в метрах (строка, столбец).
+# Это приближение одним элементом разрешения, не калибровка прибора.
+PSF_FWHM_M = {
+    "VIIRS_I": (375.0, 375.0),
+    "VIIRS_M": (750.0, 750.0),
+    "SLSTR_NADIR": (1000.0, 1000.0),
+    "SLSTR_OBLIQUE": (1000.0, 1000.0),
+}
+VIIRS_THERMAL_BANDS = {"I04": "I4", "I05": "I5", "M13": "M13", "M15": "M15"}
+M01_FIRE_FIELDS = {
+    "VIIRS_I": ("pixel_area_i", ("I04", "I05")),
+    "VIIRS_M": ("pixel_area_m", ("M13", "M15")),
+}
+FIRE_EXAMPLE_AREA_M2 = 50.0
+FIRE_EXAMPLE_T_K = 800.0
+FIRE_EXAMPLE_BACKGROUND_K = 290.0
+VIIRS_I_PER_M_AXIS = 2
