@@ -3,6 +3,10 @@
 HS-09: MM-оценка блочной регрессии, сито кандидатов.
 HS-10: оконный фон (N_min, h, s_i, флаги), коррекция T11 (§5.5.3),
        края гранулы (§5.13).
+
+NEW: scan-level robust filter — исключает строки с систематическим
+     смещением (per-scan calibration drift, bow-tie residual), которые
+     дают полосы и тысячи ложных кандидатов.
 """
 from __future__ import annotations
 
@@ -49,6 +53,12 @@ _DEFAULT_PIXEL_SHARE = 1.0 / 3.0
 _DEFAULT_CROWDED_FRAC = 0.25
 _DEFAULT_MAX_WINDOW = 31
 _DEFAULT_REGRESSION_SUBSAMPLE = 64
+
+# Scan-level filter defaults
+_DEFAULT_SCAN_ROWS = 32            # VIIRS I-band: 32 строки на скан
+_DEFAULT_SCAN_THRESHOLD_Z = 2.5    # 2.5 · MAD медиан
+_DEFAULT_SCAN_MIN_ABS = 0.5        # абсолютный минимум (K)
+_DEFAULT_SCAN_MIN_VALID_FRAC = 0.1
 
 
 def _sanitize_json(obj: Any) -> Any:
@@ -204,6 +214,66 @@ def _block_estimate(t4, predictors, eligible, block, max_iter, tol, subsample):
     return bg, sigma, z, wmap, beta_records
 
 
+def _detect_bad_scans(
+    r_block: np.ndarray,
+    eligible: np.ndarray,
+    scan_rows: int = _DEFAULT_SCAN_ROWS,
+    threshold_z: float = _DEFAULT_SCAN_THRESHOLD_Z,
+    min_abs_threshold: float = _DEFAULT_SCAN_MIN_ABS,
+    min_valid_fraction: float = _DEFAULT_SCAN_MIN_VALID_FRAC,
+) -> np.ndarray:
+    """Находит строки с систематическим смещением остатка (per-scan drift).
+
+    Разбивает изображение на сканы по scan_rows строк (VIIRS I: 32).
+    Для каждого скана считает median(r_block) по eligible-пикселям.
+    Скан помечается «плохим», если |median − global_median| > max(
+        threshold_z · global_MAD, min_abs_threshold).
+
+    Возвращает 1-D bool-массив формы (rows,): True = строка исключается.
+    При слишком малом числе валидных сканов (<3) возвращает all-False.
+    """
+    rows, cols = r_block.shape
+    n_scans = int(math.ceil(rows / scan_rows))
+
+    scan_medians = np.full(n_scans, np.nan, dtype=np.float64)
+    for i in range(n_scans):
+        r0 = i * scan_rows
+        r1 = min((i + 1) * scan_rows, rows)
+        block = r_block[r0:r1, :]
+        elig_block = eligible[r0:r1, :]
+        valid = block[np.isfinite(block) & elig_block]
+        if valid.size == 0:
+            continue
+        if valid.size < min_valid_fraction * block.size:
+            continue
+        scan_medians[i] = float(np.median(valid))
+
+    valid_medians = scan_medians[np.isfinite(scan_medians)]
+    if valid_medians.size < 3:
+        return np.zeros(rows, dtype=bool)
+
+    global_med = float(np.median(valid_medians))
+    global_mad = float(1.4826 * np.median(np.abs(valid_medians - global_med)))
+    threshold = max(threshold_z * global_mad, min_abs_threshold)
+
+    bad_scans = np.zeros(n_scans, dtype=bool)
+    for i in range(n_scans):
+        if not np.isfinite(scan_medians[i]):
+            bad_scans[i] = True
+            continue
+        if abs(scan_medians[i] - global_med) > threshold:
+            bad_scans[i] = True
+
+    bad_rows = np.zeros(rows, dtype=bool)
+    for i in range(n_scans):
+        if bad_scans[i]:
+            r0 = i * scan_rows
+            r1 = min((i + 1) * scan_rows, rows)
+            bad_rows[r0:r1] = True
+
+    return bad_rows
+
+
 def _nfa_thresholds(n_eligible, eps0, pixel_share, sieve_multiplier):
     if n_eligible <= 0:
         return 3.0, 4.97
@@ -299,22 +369,9 @@ def _window_fit_for_candidate(
 
 
 def _correct_t11_two_iterations(
-    t4_val: float,
-    t11_obs: float,
-    x_c_base: np.ndarray,
-    t11_pred_idx: int,
-    beta: np.ndarray,
-    inv_lhs: np.ndarray | None,
-    scale: float,
-    r_initial: float,
-    r_mid: float = _R_MID,
+    t4_val, t11_obs, x_c_base, t11_pred_idx,
+    beta, inv_lhs, scale, r_initial, r_mid=_R_MID,
 ):
-    """Коррекция T11 (§5.5.3).
-
-    При t11_pred_idx < 0: T11 не входит в предикторы → пересчитывать
-    bg/r/h/s_i/z бессмысленно, возвращаем NaN для этих полей.
-    Возвращается только корректный t11_c.
-    """
     t11_c = float(t11_obs)
     r_c = float(r_initial)
     bg_c = float("nan")
@@ -445,6 +502,10 @@ def estimate_background(
     crowded_fraction=_DEFAULT_CROWDED_FRAC,
     t11=None, t11_pred_idx=-1, r_mid=_R_MID,
     z_significant_override=None,
+    scan_filter: bool = True,
+    scan_rows: int = _DEFAULT_SCAN_ROWS,
+    scan_threshold_z: float = _DEFAULT_SCAN_THRESHOLD_Z,
+    scan_min_abs: float = _DEFAULT_SCAN_MIN_ABS,
 ):
     t4 = np.asarray(t4, dtype=np.float32)
     predictors = np.asarray(predictors, dtype=np.float32)
@@ -472,6 +533,34 @@ def estimate_background(
         t4, predictors, eligible, block_size, max_iter, tol, subsample
     )
     r_block = np.where(eligible & np.isfinite(bg_block), t4 - bg_block, np.nan)
+
+    # === NEW: Scan-level robust filter ===
+    bad_scan_rows = np.zeros(t4.shape[0], dtype=bool)
+    if scan_filter:
+        bad_scan_rows = _detect_bad_scans(
+            r_block=r_block,
+            eligible=eligible,
+            scan_rows=scan_rows,
+            threshold_z=scan_threshold_z,
+            min_abs_threshold=scan_min_abs,
+        )
+        if bad_scan_rows.any():
+            eligible = eligible & ~bad_scan_rows[:, None]
+            r_block = np.where(eligible & np.isfinite(bg_block), t4 - bg_block, np.nan)
+            z_block = np.where(
+                eligible & np.isfinite(sigma) & (sigma > _EPS),
+                r_block / sigma, np.nan,
+            )
+            weights = weights.copy()
+            weights[bad_scan_rows, :] = 0.0
+            # Recompute NFA with reduced eligible
+            n_eligible = int(eligible.sum())
+            z_sieve, z_significant = _nfa_thresholds(
+                n_eligible, eps0, pixel_share, sieve_multiplier
+            )
+            if z_significant_override is not None:
+                z_significant = float(z_significant_override)
+
     candidate = _candidate_sieve(t4, predictors, eligible, z_block, z_sieve)
 
     window = _apply_window_background(
@@ -503,6 +592,7 @@ def estimate_background(
         "t11_corrected_mask": window["t11_corrected_mask"],
         "z_sieve": z_sieve,
         "z_significant": z_significant,
+        "bad_scan_rows": bad_scan_rows,
     }
 
 
@@ -547,8 +637,16 @@ def run(cfg, inputs, outputs, journal, quality):
     test_shares = getattr(cfg_algorithm, "test_shares", None)
     pixel_share = float(getattr(test_shares, "pixel", _DEFAULT_PIXEL_SHARE))
 
+    # NEW: scan filter params from config, with defaults
+    scan_rows = int(getattr(cfg_algorithm, "scan_rows", _DEFAULT_SCAN_ROWS))
+    scan_threshold_z = float(getattr(cfg_algorithm, "scan_threshold_z", _DEFAULT_SCAN_THRESHOLD_Z))
+    scan_min_abs = float(getattr(cfg_algorithm, "scan_min_abs", _DEFAULT_SCAN_MIN_ABS))
+    scan_filter_enabled = bool(getattr(cfg_algorithm, "scan_filter", True))
+
     records: list[dict[str, Any]] = []
     total_candidates = total_bg_undef = total_crowded = total_t11_corr = 0
+    total_bad_scan_rows = 0
+    total_rows = 0
 
     for gid, granule in m3.items():
         if granule.get("error_code"):
@@ -579,7 +677,7 @@ def run(cfg, inputs, outputs, journal, quality):
             t11 = m15
             t11_pred_idx = 1
             predictors_list = [m13, m15]
-            eligible = np.asarray(masks.get("background_m", masks["background"]), bool)
+            eligible_fresh = np.asarray(masks.get("background_m", masks["background"]), bool)
             if t4 is None or m13 is None or m15 is None:
                 records.append({
                     "granule_id": gid,
@@ -598,7 +696,7 @@ def run(cfg, inputs, outputs, journal, quality):
             else:
                 predictors_list = [i05]
                 t11_pred_idx = 0
-            eligible = np.asarray(masks["background"], bool)
+            eligible_fresh = np.asarray(masks["background"], bool)
 
         if t4 is None or any(p is None for p in predictors_list):
             records.append({
@@ -608,10 +706,12 @@ def run(cfg, inputs, outputs, journal, quality):
             })
             continue
 
-        # Приоритет: cloud-free маска из M3 (background_clear)
+        # NEW: eligible = fresh M2.background ∩ M3.background_clear (NOT override)
         bg_clear = surf.get("background_clear")
-        if bg_clear is not None and bg_clear.shape == eligible.shape:
-            eligible = np.asarray(bg_clear, dtype=bool)
+        if bg_clear is not None and bg_clear.shape == eligible_fresh.shape:
+            eligible = eligible_fresh & np.asarray(bg_clear, dtype=bool)
+        else:
+            eligible = eligible_fresh
 
         predictors = np.stack(predictors_list) if len(predictors_list) > 1 else predictors_list[0]
         max_window = int(getattr(
@@ -628,6 +728,10 @@ def run(cfg, inputs, outputs, journal, quality):
             sieve_multiplier=sieve_multiplier,
             crowded_fraction=crowded_fraction,
             t11=t11, t11_pred_idx=t11_pred_idx, r_mid=_R_MID,
+            scan_filter=scan_filter_enabled,
+            scan_rows=scan_rows,
+            scan_threshold_z=scan_threshold_z,
+            scan_min_abs=scan_min_abs,
         )
 
         path = out_dir / f"m04_{gid}.npz"
@@ -647,6 +751,7 @@ def run(cfg, inputs, outputs, journal, quality):
             "candidate": result["candidate"],
             "t11_corrected_mask": result["t11_corrected_mask"],
             "T4": t4.astype(np.float32),
+            "bad_scan_rows": result["bad_scan_rows"],
         }
         if result["t11_corrected"] is not None:
             arrays["t11_corrected"] = result["t11_corrected"]
@@ -659,11 +764,15 @@ def run(cfg, inputs, outputs, journal, quality):
         n_bg_undef = int((cand & result["bg_undefined"]).sum())
         n_crowded = int((cand & result["crowded_window"]).sum())
         n_t11_corr = int((cand & result["t11_corrected_mask"]).sum())
+        n_bad_scan = int(result["bad_scan_rows"].sum())
+        n_rows = int(t4.shape[0])
 
         total_candidates += n_candidates
         total_bg_undef += n_bg_undef
         total_crowded += n_crowded
         total_t11_corr += n_t11_corr
+        total_bad_scan_rows += n_bad_scan
+        total_rows += n_rows
 
         mad_res = None
         if valid.any():
@@ -686,6 +795,8 @@ def run(cfg, inputs, outputs, journal, quality):
             "bg_undefined_fraction": n_bg_undef / n_candidates if n_candidates else 0.0,
             "crowded_window_fraction": n_crowded / n_candidates if n_candidates else 0.0,
             "n_t11_corrected": n_t11_corr,
+            "n_bad_scan_rows": n_bad_scan,
+            "bad_scan_fraction": n_bad_scan / n_rows if n_rows else 0.0,
             "z_sieve": _safe_float(result["z_sieve"]),
             "z_significant": _safe_float(result["z_significant"]),
             "r_mid": _R_MID,
@@ -718,6 +829,9 @@ def run(cfg, inputs, outputs, journal, quality):
         ),
         "t11_corrected_fraction": _safe_float(
             total_t11_corr / total_candidates if total_candidates else 0.0
+        ),
+        "bad_scan_rows_fraction": _safe_float(
+            total_bad_scan_rows / total_rows if total_rows else 0.0
         ),
     })
     for path in outputs.values():

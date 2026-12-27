@@ -2,7 +2,9 @@
 
 Первый проход (до M3): заполнители и брак, folded, saturated.
 Второй проход (нужен z11 из M3): mixed_saturation, затем маска дублей bow-tie.
-Каждая следующая проверка применяется к пикселям, прошедшим предыдущие.
+
+NEW: detect_fill расширен — ловит fill-коды VIIRS L1B (0, -999, 999.9,
+физически невозможные T < -100 или T > 500).
 """
 from __future__ import annotations
 
@@ -12,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from scipy.spatial import ckdtree
+from scipy.spatial import cKDTree
 
 from viirs_slstr_hotspots import constants as C
 
@@ -105,13 +107,28 @@ def _apply_step(journal: Any, step: str, chain: np.ndarray, flagged: np.ndarray,
 
 
 def detect_fill(values: np.ndarray) -> np.ndarray:
-    arr = np.asarray(values)
-    return ~np.isfinite(arr)
+    """Fill-детектор: NaN/Inf + типовые fill-коды VIIRS L1B.
+
+    Ловит:
+    - NaN / Inf
+    - точный 0 (fill для BT каналов)
+    - -999, -999.9, 999.9 (стандартные fill-коды)
+    - физически невозможные значения: T < -100 K или T > 500 K
+      (реальные BT в [150, 400] K, всё за пределами — fill или порча)
+    """
+    arr = np.asarray(values, dtype=np.float64)
+    out = ~np.isfinite(arr)
+    out |= np.isclose(arr, 0.0, atol=1e-6)
+    out |= np.isclose(arr, -999.0, atol=1e-3)
+    out |= np.isclose(arr, -999.9, atol=1e-3)
+    out |= np.isclose(arr, 999.9, atol=1e-3)
+    out |= arr < -100.0
+    out |= arr > 500.0
+    return out
 
 
 def detect_bad_quality(data: dict[str, np.ndarray], band: str,
                        shape: tuple[int, ...] | None = None) -> np.ndarray:
-    """Брак по флагам качества канала из M0/M1."""
     prefixes = (
         f"{band}_quality", f"{band}_bad", f"{band}_flags",
         f"{band.lower()}_quality", f"{band.lower()}_bad", f"{band.lower()}_flags",
@@ -146,7 +163,6 @@ def detect_saturated(i4: np.ndarray, threshold_k: float,
 
 def detect_mixed_saturation(t4: np.ndarray, t11: np.ndarray, z11: np.ndarray,
                             z11_threshold: float = 0.0) -> np.ndarray:
-    """T4 < T11 при z11 > z11_threshold: часть отсчётов объединения была насыщена."""
     t4_arr = np.asarray(t4, dtype=np.float32)
     t11_arr = np.asarray(t11, dtype=np.float32)
     z = np.asarray(z11, dtype=np.float32)
@@ -169,7 +185,6 @@ def build_bowtie_duplicate_mask(
     vza: np.ndarray,
     scan_rows: int = C.VIIRS_I_ROWS_PER_SCAN,
 ) -> np.ndarray:
-    """Маска дублей bow-tie по геопривязке одной гранулы зоны."""
     lat_arr = np.asarray(lat, dtype=np.float64)
     lon_arr = np.asarray(lon, dtype=np.float64)
     vza_arr = np.asarray(vza, dtype=np.float64)
@@ -318,6 +333,10 @@ def run(cfg, inputs, outputs, journal, quality):
             "output_path": str(mask_path),
             "m01_path": str(output_path),
             "n_pixels": int(i4.size),
+            "n_fill": int(np.count_nonzero(fill_mask)),
+            "n_bad": int(np.count_nonzero(bad_mask)),
+            "n_folded": int(np.count_nonzero(folded)),
+            "n_saturated": int(np.count_nonzero(saturated)),
             "n_candidates": int(np.count_nonzero(candidates)),
             "n_background": int(np.count_nonzero(background)),
         })
@@ -351,7 +370,6 @@ def apply_second_pass(
     z11_threshold: float,
     bowtie_cache: dict[tuple[str, str, tuple[int, ...]], np.ndarray],
 ) -> None:
-    """Второй проход M2: mixed_saturation, затем маска дублей bow-tie."""
     with np.load(mask_path, allow_pickle=False) as data:
         masks = {key: np.asarray(data[key]) for key in data.files}
     with np.load(m01_path, allow_pickle=False) as data:
@@ -397,7 +415,6 @@ def apply_second_pass(
 
 
 def run_second_pass(cfg, granules: list[dict[str, Any]], journal, quality) -> dict[str, Any]:
-    """Второй проход по гранулам одного прибора."""
     scan_rows = int(_nested(cfg, "m02", "bowtie_scan_rows",
                             default=C.VIIRS_I_ROWS_PER_SCAN))
     z11_threshold = float(_nested(cfg, "m02", "mixed_saturation_z11_threshold", default=0.0))
